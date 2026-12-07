@@ -63,17 +63,17 @@ test("Unauthenticated users are denied on all collections", async () => {
   await assertFails(unauth.collection("users").doc(ALICE_UID).get());
 });
 
-test("User profile: PII isolation and role escalation protection", async () => {
-  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { email: "alice@gmail.com", email_verified: true }).firestore();
-  const bobDb = testEnv.authenticatedContext(BOB_UID, { email: "bob@gmail.com", email_verified: true }).firestore();
+test("User profile: PII isolation, phone number support, and role escalation protection", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, { phone_number: "+919876543210" }).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID, { phone_number: "+919811122233" }).firestore();
   const now = new Date(Date.now() - 1000);
 
-  // Alice creates her own customer profile
+  // Alice creates her own customer profile with phone number
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).set({
       userId: ALICE_UID,
       displayName: "Alice",
-      email: "alice@gmail.com",
+      phoneNumber: "+919876543210",
       role: "customer",
       createdAt: now,
       updatedAt: now,
@@ -188,6 +188,20 @@ test("Atomic booking creation reserves AVAILABLE station and rejects cross-user 
     owner.collection("bookings").doc("bk_1").update({
       paymentStatus: "APPROVED",
       updatedAt: new Date(Date.now() - 100),
+    })
+  );
+
+  // Phone-auth admin registered in /admins/{uid} can also list all bookings & approve payments
+  const PHONE_ADMIN_UID = "phone_admin_uid";
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore().collection("admins").doc(PHONE_ADMIN_UID).set({ role: "admin" });
+  });
+  const phoneAdminDb = testEnv.authenticatedContext(PHONE_ADMIN_UID, { phone_number: "+919999988888" }).firestore();
+  await assertSucceeds(phoneAdminDb.collection("bookings").get());
+  await assertSucceeds(
+    phoneAdminDb.collection("bookings").doc("bk_1").update({
+      paymentStatus: "APPROVED",
+      updatedAt: new Date(Date.now() - 50),
     })
   );
 });

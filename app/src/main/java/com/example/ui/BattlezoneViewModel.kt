@@ -7,15 +7,11 @@ import com.example.data.BattlezoneRepository
 import com.example.data.model.ActivityLog
 import com.example.data.model.ActivityType
 import com.example.data.model.Booking
-import com.example.data.model.BookingStatus
 import com.example.data.model.CafeSettings
 import com.example.data.model.PaymentMethod
 import com.example.data.model.PaymentStatus
 import com.example.data.model.Station
-import com.example.data.model.StationCategory
 import com.example.data.model.StationStatus
-import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -54,11 +50,7 @@ data class CategoryRevenue(
 )
 
 class BattlezoneViewModel(
-    private val repository: BattlezoneRepository,
-    val currentUserId: String,
-    val userDisplayName: String,
-    val userEmail: String,
-    val isOwnerAdmin: Boolean
+    private val repository: BattlezoneRepository
 ) : ViewModel() {
 
     private val _isAdminMode = MutableStateFlow(false)
@@ -93,40 +85,22 @@ class BattlezoneViewModel(
     val settingsState: StateFlow<UiState<CafeSettings>> = repository.observeCafeSettings()
         .toUiState("settings")
 
-    val myBookingsState: StateFlow<UiState<List<Booking>>> = repository.observeUserBookings(currentUserId)
-        .toUiState("myBookings")
+    val bookingsState: StateFlow<UiState<List<Booking>>> = repository.observeBookings()
+        .toUiState("bookings")
 
-    val myActivityLogsState: StateFlow<UiState<List<ActivityLog>>> = repository.observeUserActivityLogs(currentUserId)
-        .toUiState("myActivityLogs")
+    val activityLogsState: StateFlow<UiState<List<ActivityLog>>> = repository.observeActivityLogs()
+        .toUiState("activityLogs")
 
-    val allBookingsState: StateFlow<UiState<List<Booking>>> =
-        if (isOwnerAdmin) {
-            repository.observeAllBookings().toUiState("allBookings")
-        } else {
-            myBookingsState
-        }
-
-    val allActivityLogsState: StateFlow<UiState<List<ActivityLog>>> =
-        if (isOwnerAdmin) {
-            repository.observeAllActivityLogs().toUiState("allActivityLogs")
-        } else {
-            myActivityLogsState
-        }
-
-    fun bootstrapCafe(user: FirebaseUser) {
+    init {
         viewModelScope.launch {
-            repository.ensureInitialCafeData(user)
+            repository.ensureInitialCafeData()
                 .onFailure { err ->
-                    _snackbarMessage.value = err.localizedMessage ?: "Failed to sync cafe data"
+                    _snackbarMessage.value = err.localizedMessage ?: "Failed to initialize cafe data"
                 }
         }
     }
 
     fun setAdminMode(enabled: Boolean) {
-        if (enabled && !isOwnerAdmin) {
-            _snackbarMessage.value = "Owner Dashboard requires authorized Gmail ($OWNER_EMAIL)"
-            return
-        }
         _isAdminMode.value = enabled
     }
 
@@ -173,15 +147,20 @@ class BattlezoneViewModel(
         _checkoutDraft.value = null
     }
 
-    fun submitCheckout(paymentMethod: PaymentMethod, utrReference: String) {
+    fun submitCheckout(
+        paymentMethod: PaymentMethod,
+        utrReference: String,
+        customerName: String,
+        customerPhone: String
+    ) {
         val draft = _checkoutDraft.value ?: return
         viewModelScope.launch {
             _isBusy.value = true
             val result: Result<Unit> = if (draft.station != null) {
                 repository.createBookingWithStationReservation(
                     station = draft.station,
-                    customerName = userDisplayName,
-                    customerEmail = userEmail,
+                    customerName = customerName,
+                    customerPhone = customerPhone,
                     slotLabel = draft.slotLabel,
                     durationMinutes = draft.durationMinutes,
                     amountInr = draft.amountInr,
@@ -190,14 +169,14 @@ class BattlezoneViewModel(
                 ).fold(onSuccess = { Result.success(Unit) }, onFailure = { Result.failure(it) })
             } else if (draft.activityType != null) {
                 repository.logActivity(
-                    customerName = userDisplayName,
+                    customerName = customerName,
                     type = draft.activityType,
                     description = "${draft.title} • ${draft.subtitle}",
                     coinsCount = draft.coinsCount,
                     matchesCount = draft.matchesCount,
                     amountInr = draft.amountInr,
                     utrReference = utrReference,
-                    autoApproveAsAdmin = isOwnerAdmin
+                    autoApproveAsAdmin = _isAdminMode.value
                 )
             } else {
                 Result.failure(IllegalStateException("Invalid checkout draft"))
@@ -318,13 +297,9 @@ class BattlezoneViewModel(
     private fun <T> Flow<T>.toUiState(tagName: String): StateFlow<UiState<T>> =
         this.map<T, UiState<T>> { UiState.Success(it) }
             .catch { error ->
-                val firestoreError = generateSequence(error) { it.cause }
-                    .filterIsInstance<FirebaseFirestoreException>()
-                    .firstOrNull()
-                if (firestoreError == null && error is CancellationException) throw error
-                val rootError = firestoreError ?: error
-                Log.w(TAG, "Error observing $tagName", rootError)
-                emit(UiState.Error(rootError.message ?: "Failed to load $tagName"))
+                if (error is CancellationException) throw error
+                Log.w(TAG, "Error observing $tagName", error)
+                emit(UiState.Error(error.message ?: "Failed to load $tagName"))
             }
             .stateIn(
                 scope = viewModelScope,
@@ -334,6 +309,5 @@ class BattlezoneViewModel(
 
     companion object {
         private const val TAG = "BattlezoneVM"
-        const val OWNER_EMAIL = "xaiddar340@gmail.com"
     }
 }

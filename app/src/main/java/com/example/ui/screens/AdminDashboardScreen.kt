@@ -237,7 +237,7 @@ private fun AdminBookingsTab(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(booking.customerName, style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    booking.customerEmail,
+                                    booking.customerPhone?.takeIf { it.isNotBlank() } ?: "Walk-in Counter",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = NeonCyan,
                                     maxLines = 1,
@@ -555,12 +555,12 @@ private fun AdminRevenueTab(
 
     fun bookingSumSince(category: StationCategory, sinceMs: Long): Long =
         validBookings
-            .filter { it.categoryEnum == category && (it.createdAt?.toDate()?.time ?: nowEpochMs) >= sinceMs }
+            .filter { it.categoryEnum == category && it.createdAtMs >= sinceMs }
             .sumOf { it.amountInr }
 
     fun logSumSince(filter: (ActivityType) -> Boolean, sinceMs: Long): Long =
         validLogs
-            .filter { filter(it.typeEnum) && (it.createdAt?.toDate()?.time ?: nowEpochMs) >= sinceMs }
+            .filter { filter(it.typeEnum) && it.createdAtMs >= sinceMs }
             .sumOf { it.amountInr }
 
     val breakdown = listOf(

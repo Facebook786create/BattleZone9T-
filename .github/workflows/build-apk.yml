@@ -24,16 +24,12 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Restore google-services.json from GitHub Secret
+      - name: Restore optional google-services.json from GitHub Secret
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
             printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
-          fi
-          if [ ! -f app/google-services.json ]; then
-            echo "::error::app/google-services.json is missing! AI Studio excludes google-services.json when pushing to GitHub. Add a repository secret named GOOGLE_SERVICES_JSON (Settings -> Secrets and variables -> Actions) with the contents of app/google-services.json from AI Studio, or download the APK directly from AI Studio."
-            exit 1
           fi
 
       - name: Prepare debug keystore

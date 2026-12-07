@@ -26,7 +26,9 @@ service cloud.firestore {
 
     function isOwnerEmail() {
       return isSignedIn() &&
+        'email' in request.auth.token &&
         request.auth.token.email == 'xaiddar340@gmail.com' &&
+        'email_verified' in request.auth.token &&
         request.auth.token.email_verified == true;
     }
 
@@ -45,7 +47,8 @@ service cloud.firestore {
     function isValidUserProfile(data) {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
              data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
-             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('phoneNumber' in data) || (data.phoneNumber is string && data.phoneNumber.size() <= 20)) &&
              data.role in ['customer', 'admin'] &&
              (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
              isValidTimestamp(data.createdAt) &&
@@ -68,6 +71,7 @@ service cloud.firestore {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
              data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 60 &&
              data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 120 &&
+             (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 20)) &&
              data.stationId is string && isValidId(data.stationId) &&
              data.stationName is string && data.stationName.size() >= 1 && data.stationName.size() <= 40 &&
              data.category in ['PS5', 'PC', 'SIM', 'VR'] &&
@@ -124,15 +128,15 @@ service cloud.firestore {
     // 5. Users collection (Strict PII isolation)
     match /users/{userId} {
       allow get: if isSignedIn() && (request.auth.uid == userId || isAdmin());
-      allow list: if isOwnerEmail();
+      allow list: if isAdmin();
 
       allow create: if isSignedIn() &&
                        isValidId(userId) &&
                        request.auth.uid == userId &&
                        incoming().userId == request.auth.uid &&
                        incoming().role == 'customer' &&
-                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'role', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'role', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'phoneNumber', 'photoUrl', 'role', 'createdAt', 'updatedAt']) &&
                        isValidUserProfile(incoming());
 
       allow update: if isSignedIn() &&
@@ -143,8 +147,7 @@ service cloud.firestore {
                          isAdmin() ||
                          (request.auth.uid == userId &&
                           incoming().role == existing().role &&
-                          incoming().email == existing().email &&
-                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'updatedAt']))
+                          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'phoneNumber', 'updatedAt']))
                        );
 
       allow delete: if isAdmin();
@@ -194,7 +197,7 @@ service cloud.firestore {
     // 7. Bookings collection
     match /bookings/{bookingId} {
       allow get: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isOwnerEmail());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
 
       allow create: if isSignedIn() &&
                        isValidId(bookingId) &&
@@ -208,7 +211,7 @@ service cloud.firestore {
                          'reviewPromptShown', 'createdAt', 'updatedAt'
                        ]) &&
                        incoming().keys().hasOnly([
-                         'userId', 'customerName', 'customerEmail', 'stationId', 'stationName',
+                         'userId', 'customerName', 'customerEmail', 'customerPhone', 'stationId', 'stationName',
                          'category', 'slotLabel', 'durationMinutes', 'amountInr', 'paymentMethod',
                          'utrReference', 'paymentStatus', 'bookingStatus', 'sessionEndEpochMs',
                          'reviewPromptShown', 'createdAt', 'updatedAt'
@@ -234,7 +237,7 @@ service cloud.firestore {
     // 8. Activity Logs (Tekken 3 Coins & Carrom/Ludo Lose-to-Pay)
     match /activityLogs/{logId} {
       allow get: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isOwnerEmail());
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
 
       allow create: if isSignedIn() &&
                        isValidId(logId) &&

@@ -6,7 +6,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -21,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.SportsEsports
@@ -31,7 +29,6 @@ import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.Toll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -48,28 +45,22 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.example.auth.signOut
 import com.example.data.BattlezoneRepository
 import com.example.data.model.CafeSettings
 import com.example.ui.BattlezoneViewModel
@@ -79,16 +70,10 @@ import com.example.ui.components.UpiCheckoutSheet
 import com.example.ui.screens.AdminDashboardScreen
 import com.example.ui.screens.ArcadeBoardScreen
 import com.example.ui.screens.ArenaHomeScreen
-import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CafeMenuPlaceholderScreen
 import com.example.ui.theme.BattlezoneTheme
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonMagenta
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.FirebaseUser
-import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestore
 
 private enum class CustomerNavTab(
     val label: String,
@@ -106,90 +91,30 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             BattlezoneTheme {
-                AppContent()
+                BattlezoneMainShell()
             }
-        }
-    }
-}
-
-@Composable
-fun AppContent() {
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
-    var preferredAdminStart by remember { mutableStateOf(false) }
-
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
-        }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
-    }
-
-    val user = currentUser
-    if (user == null) {
-        AuthScreen(
-            onAuthSuccess = { currentUser = Firebase.auth.currentUser },
-            onAdminRoleSelected = { preferredAdminStart = it }
-        )
-    } else {
-        key(user.uid) {
-            BattlezoneAuthenticatedShell(
-                user = user,
-                openAdminInitially = preferredAdminStart
-            )
         }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BattlezoneAuthenticatedShell(
-    user: FirebaseUser,
-    openAdminInitially: Boolean
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember { CredentialManager.create(context) }
-
-    val isOwnerAdmin = remember(user.email, user.isEmailVerified) {
-        user.email.equals(BattlezoneViewModel.OWNER_EMAIL, ignoreCase = true) && user.isEmailVerified
-    }
-    val displayName = remember(user.displayName, user.email) {
-        (user.displayName ?: user.email?.substringBefore("@") ?: "Gamer").ifBlank { "Gamer" }
-    }
-    val userEmail = user.email ?: "player@battlezone9t.app"
-
+fun BattlezoneMainShell() {
     val viewModel: BattlezoneViewModel = viewModel(
-        key = user.uid,
         factory = viewModelFactory {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY])
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
                 BattlezoneViewModel(
-                    repository = BattlezoneRepository(db),
-                    currentUserId = user.uid,
-                    userDisplayName = displayName,
-                    userEmail = userEmail,
-                    isOwnerAdmin = isOwnerAdmin
+                    repository = BattlezoneRepository(app.applicationContext)
                 )
             }
         }
     )
 
-    LaunchedEffect(user.uid) {
-        viewModel.bootstrapCafe(user)
-        if (openAdminInitially && isOwnerAdmin) {
-            viewModel.setAdminMode(true)
-        }
-    }
-
     val stationsState by viewModel.stationsState.collectAsStateWithLifecycle()
     val settingsState by viewModel.settingsState.collectAsStateWithLifecycle()
-    val myBookingsState by viewModel.myBookingsState.collectAsStateWithLifecycle()
-    val myActivityState by viewModel.myActivityLogsState.collectAsStateWithLifecycle()
-    val allBookingsState by viewModel.allBookingsState.collectAsStateWithLifecycle()
-    val allActivityState by viewModel.allActivityLogsState.collectAsStateWithLifecycle()
+    val bookingsState by viewModel.bookingsState.collectAsStateWithLifecycle()
+    val activityLogsState by viewModel.activityLogsState.collectAsStateWithLifecycle()
     val nowEpochMs by viewModel.currentTimeMs.collectAsStateWithLifecycle()
     val isAdminMode by viewModel.isAdminMode.collectAsStateWithLifecycle()
     val checkoutDraft by viewModel.checkoutDraft.collectAsStateWithLifecycle()
@@ -225,7 +150,9 @@ private fun BattlezoneAuthenticatedShell(
             settings = settings,
             isBusy = isBusy,
             onDismiss = { viewModel.dismissCheckout() },
-            onConfirmPayment = { method, utr -> viewModel.submitCheckout(method, utr) }
+            onConfirmPayment = { method, utr, name, phone ->
+                viewModel.submitCheckout(method, utr, name, phone)
+            }
         )
     }
 
@@ -257,57 +184,44 @@ private fun BattlezoneAuthenticatedShell(
                                 color = if (isAdminMode) NeonMagenta else NeonCyan
                             )
                             Text(
-                                text = userEmail,
+                                text = if (isAdminMode) "Cafe Management & Controls" else "PS5 • RTX PC • G29 • VR • Arcade",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     },
                     actions = {
-                        if (isOwnerAdmin) {
-                            Surface(
-                                onClick = { viewModel.setAdminMode(!isAdminMode) },
-                                color = if (isAdminMode) NeonCyan.copy(alpha = 0.16f) else NeonMagenta.copy(alpha = 0.16f),
-                                shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (isAdminMode) NeonCyan.copy(alpha = 0.6f) else NeonMagenta.copy(alpha = 0.6f)
-                                ),
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("toggle_admin_mode_button")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        Icons.Default.AdminPanelSettings,
-                                        contentDescription = null,
-                                        tint = if (isAdminMode) NeonCyan else NeonMagenta,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(5.dp))
-                                    Text(
-                                        text = if (isAdminMode) "Player View" else "Admin",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isAdminMode) NeonCyan else NeonMagenta
-                                    )
-                                }
-                            }
-                        }
-                        IconButton(
-                            onClick = { signOut(credentialManager, scope) },
+                        Surface(
+                            onClick = { viewModel.setAdminMode(!isAdminMode) },
+                            color = if (isAdminMode) NeonCyan.copy(alpha = 0.16f) else NeonMagenta.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (isAdminMode) NeonCyan.copy(alpha = 0.6f) else NeonMagenta.copy(alpha = 0.6f)
+                            ),
                             modifier = Modifier
+                                .padding(end = 10.dp)
                                 .minimumInteractiveComponentSize()
-                                .testTag("sign_out_button")
+                                .testTag("toggle_admin_mode_button")
                         ) {
-                            Icon(
-                                Icons.AutoMirrored.Filled.ExitToApp,
-                                contentDescription = "Sign out",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    Icons.Default.AdminPanelSettings,
+                                    contentDescription = null,
+                                    tint = if (isAdminMode) NeonCyan else NeonMagenta,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = if (isAdminMode) "Player View" else "Admin",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isAdminMode) NeonCyan else NeonMagenta
+                                )
+                            }
                         }
                     }
                 )
@@ -375,8 +289,8 @@ private fun BattlezoneAuthenticatedShell(
                     if (isAdminMode) {
                         AdminDashboardScreen(
                             stationsState = stationsState,
-                            bookingsState = allBookingsState,
-                            activityLogsState = allActivityState,
+                            bookingsState = bookingsState,
+                            activityLogsState = activityLogsState,
                             settings = settings,
                             nowEpochMs = nowEpochMs,
                             isBusy = isBusy,
@@ -390,16 +304,15 @@ private fun BattlezoneAuthenticatedShell(
                         when (selectedCustomerTab) {
                             CustomerNavTab.ARENA -> ArenaHomeScreen(
                                 stationsState = stationsState,
-                                bookingsState = myBookingsState,
+                                bookingsState = bookingsState,
                                 settings = settings,
                                 nowEpochMs = nowEpochMs,
-                                userDisplayName = displayName,
                                 onBookSlot = { st, slot, mins -> viewModel.openStationCheckout(st, slot, mins) },
                                 onCompleteBooking = { booking -> viewModel.completeBooking(booking) }
                             )
                             CustomerNavTab.ARCADE -> ArcadeBoardScreen(
                                 settings = settings,
-                                activityLogsState = myActivityState,
+                                activityLogsState = activityLogsState,
                                 onBuyTekkenCoins = { packs -> viewModel.openArcadeCheckout(packs, settings) },
                                 onBookBoardGame = { type, matches -> viewModel.openBoardGameCheckout(type, matches, settings) }
                             )

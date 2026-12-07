@@ -15,7 +15,11 @@
         },
         "email": {
           "type": "string",
-          "description": "User Gmail address."
+          "description": "User email if available."
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "Verified E.164 phone number from Firebase Phone Auth."
         },
         "photoUrl": {
           "type": "string",
@@ -37,7 +41,7 @@
           "description": "Server timestamp when updated."
         }
       },
-      "required": ["userId", "displayName", "email", "role", "createdAt", "updatedAt"]
+      "required": ["userId", "displayName", "role", "createdAt", "updatedAt"]
     },
     "Station": {
       "title": "Station",
@@ -102,7 +106,11 @@
         },
         "customerEmail": {
           "type": "string",
-          "description": "Customer Gmail address."
+          "description": "Customer email or contact label."
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Customer verified phone number."
         },
         "stationId": {
           "type": "string",

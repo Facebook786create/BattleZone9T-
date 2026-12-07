@@ -84,7 +84,6 @@ fun ArenaHomeScreen(
     bookingsState: UiState<List<Booking>>,
     settings: CafeSettings,
     nowEpochMs: Long,
-    userDisplayName: String,
     onBookSlot: (Station, String, Long) -> Unit,
     onCompleteBooking: (Booking) -> Unit
 ) {
@@ -155,7 +154,7 @@ fun ArenaHomeScreen(
                     ) {
                         Column {
                             Text(
-                                text = "Welcome, $userDisplayName",
+                                text = "BATTLEZONE9T GAMING CAFE",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = NeonCyan
                             )

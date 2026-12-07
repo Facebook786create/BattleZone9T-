@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -63,6 +64,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -266,11 +268,13 @@ fun UpiCheckoutSheet(
     settings: CafeSettings,
     isBusy: Boolean,
     onDismiss: () -> Unit,
-    onConfirmPayment: (PaymentMethod, String) -> Unit
+    onConfirmPayment: (method: PaymentMethod, utr: String, customerName: String, customerPhone: String) -> Unit
 ) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedMethod by remember { mutableStateOf(PaymentMethod.GPAY) }
+    var customerName by remember { mutableStateOf("") }
+    var customerPhone by remember { mutableStateOf("") }
     var utrReference by remember { mutableStateOf("") }
     var intentFeedback by remember { mutableStateOf<String?>(null) }
 
@@ -491,7 +495,34 @@ fun UpiCheckoutSheet(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            // UTR Input
+            // Optional Player Details & UTR Input
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = customerName,
+                    onValueChange = { if (it.length <= 40) customerName = it },
+                    label = { Text("Player Name (Opt.)") },
+                    placeholder = { Text("Walk-in Gamer") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("checkout_name_input")
+                )
+                OutlinedTextField(
+                    value = customerPhone,
+                    onValueChange = { input -> customerPhone = input.filter { it.isDigit() || it == '+' }.take(15) },
+                    label = { Text("Phone (Opt.)") },
+                    placeholder = { Text("9876543210") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("checkout_phone_input")
+                )
+            }
+
             OutlinedTextField(
                 value = utrReference,
                 onValueChange = { if (it.length <= 40) utrReference = it },
@@ -507,7 +538,9 @@ fun UpiCheckoutSheet(
                 onClick = {
                     onConfirmPayment(
                         selectedMethod,
-                        utrReference.trim().ifBlank { "AWAITING_UTR" }
+                        utrReference.trim().ifBlank { "AWAITING_UTR" },
+                        customerName.trim().ifBlank { "Walk-in Gamer" },
+                        customerPhone.trim()
                     )
                 },
                 enabled = !isBusy,

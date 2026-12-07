@@ -1,11 +1,7 @@
 package com.example.data.model
 
-import androidx.annotation.Keep
-import com.google.firebase.Timestamp
-import com.google.firebase.firestore.DocumentId
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.IgnoreExtraProperties
-import com.google.firebase.firestore.ServerTimestamp
+import androidx.room.Entity
+import androidx.room.PrimaryKey
 
 enum class StationCategory(val displayName: String, val badge: String) {
     PS5("PlayStation 5", "PS5"),
@@ -75,37 +71,9 @@ enum class ActivityType(val label: String) {
     }
 }
 
-@Keep
-@IgnoreExtraProperties
-data class UserProfile(
-    @DocumentId val id: String = "",
-    val userId: String = "",
-    val displayName: String = "",
-    val email: String = "",
-    val photoUrl: String? = null,
-    val role: String = "customer",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
-) {
-    fun toCreateMap(): Map<String, Any> {
-        val raw = mutableMapOf<String, Any?>(
-            "userId" to userId,
-            "displayName" to displayName,
-            "email" to email,
-            "photoUrl" to photoUrl?.takeIf { it.isNotBlank() }?.take(500),
-            "role" to role,
-            "createdAt" to FieldValue.serverTimestamp(),
-            "updatedAt" to FieldValue.serverTimestamp()
-        )
-        @Suppress("UNCHECKED_CAST")
-        return raw.filterValues { it != null } as Map<String, Any>
-    }
-}
-
-@Keep
-@IgnoreExtraProperties
+@Entity(tableName = "stations")
 data class Station(
-    @DocumentId val id: String = "",
+    @PrimaryKey val id: String = "",
     val name: String = "",
     val category: String = StationCategory.PS5.name,
     val specs: String = "",
@@ -113,32 +81,18 @@ data class Station(
     val status: String = StationStatus.AVAILABLE.name,
     val currentBookingId: String = "",
     val sessionEndEpochMs: Long = 0L,
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
+    val createdAtMs: Long = System.currentTimeMillis(),
+    val updatedAtMs: Long = System.currentTimeMillis()
 ) {
     val categoryEnum: StationCategory get() = StationCategory.fromRaw(category)
     val statusEnum: StationStatus get() = StationStatus.fromRaw(status)
-
-    fun toCreateMap(): Map<String, Any> = mapOf(
-        "name" to name,
-        "category" to category,
-        "specs" to specs,
-        "hourlyRate" to hourlyRate,
-        "status" to status,
-        "currentBookingId" to currentBookingId,
-        "sessionEndEpochMs" to sessionEndEpochMs,
-        "createdAt" to FieldValue.serverTimestamp(),
-        "updatedAt" to FieldValue.serverTimestamp()
-    )
 }
 
-@Keep
-@IgnoreExtraProperties
+@Entity(tableName = "bookings")
 data class Booking(
-    @DocumentId val id: String = "",
-    val userId: String = "",
-    val customerName: String = "",
-    val customerEmail: String = "",
+    @PrimaryKey val id: String = "",
+    val customerName: String = "Walk-in Gamer",
+    val customerPhone: String? = null,
     val stationId: String = "",
     val stationName: String = "",
     val category: String = StationCategory.PS5.name,
@@ -151,41 +105,19 @@ data class Booking(
     val bookingStatus: String = BookingStatus.ACTIVE.name,
     val sessionEndEpochMs: Long = 0L,
     val reviewPromptShown: Boolean = false,
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
+    val createdAtMs: Long = System.currentTimeMillis(),
+    val updatedAtMs: Long = System.currentTimeMillis()
 ) {
     val categoryEnum: StationCategory get() = StationCategory.fromRaw(category)
     val paymentMethodEnum: PaymentMethod get() = PaymentMethod.fromRaw(paymentMethod)
     val paymentStatusEnum: PaymentStatus get() = PaymentStatus.fromRaw(paymentStatus)
     val bookingStatusEnum: BookingStatus get() = BookingStatus.fromRaw(bookingStatus)
-
-    fun toCreateMap(): Map<String, Any> = mapOf(
-        "userId" to userId,
-        "customerName" to customerName,
-        "customerEmail" to customerEmail,
-        "stationId" to stationId,
-        "stationName" to stationName,
-        "category" to category,
-        "slotLabel" to slotLabel,
-        "durationMinutes" to durationMinutes,
-        "amountInr" to amountInr,
-        "paymentMethod" to paymentMethod,
-        "utrReference" to utrReference,
-        "paymentStatus" to paymentStatus,
-        "bookingStatus" to bookingStatus,
-        "sessionEndEpochMs" to sessionEndEpochMs,
-        "reviewPromptShown" to reviewPromptShown,
-        "createdAt" to FieldValue.serverTimestamp(),
-        "updatedAt" to FieldValue.serverTimestamp()
-    )
 }
 
-@Keep
-@IgnoreExtraProperties
+@Entity(tableName = "activity_logs")
 data class ActivityLog(
-    @DocumentId val id: String = "",
-    val userId: String = "",
-    val customerName: String = "",
+    @PrimaryKey val id: String = "",
+    val customerName: String = "Walk-in Gamer",
     val type: String = ActivityType.ARCADE_TEKKEN3.name,
     val description: String = "",
     val coinsCount: Long = 0L,
@@ -193,31 +125,16 @@ data class ActivityLog(
     val amountInr: Long = 10L,
     val paymentStatus: String = PaymentStatus.PENDING_VERIFICATION.name,
     val utrReference: String = "",
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
+    val createdAtMs: Long = System.currentTimeMillis(),
+    val updatedAtMs: Long = System.currentTimeMillis()
 ) {
     val typeEnum: ActivityType get() = ActivityType.fromRaw(type)
     val paymentStatusEnum: PaymentStatus get() = PaymentStatus.fromRaw(paymentStatus)
-
-    fun toCreateMap(): Map<String, Any> = mapOf(
-        "userId" to userId,
-        "customerName" to customerName,
-        "type" to type,
-        "description" to description,
-        "coinsCount" to coinsCount,
-        "matchesCount" to matchesCount,
-        "amountInr" to amountInr,
-        "paymentStatus" to paymentStatus,
-        "utrReference" to utrReference,
-        "createdAt" to FieldValue.serverTimestamp(),
-        "updatedAt" to FieldValue.serverTimestamp()
-    )
 }
 
-@Keep
-@IgnoreExtraProperties
+@Entity(tableName = "cafe_settings")
 data class CafeSettings(
-    @DocumentId val id: String = "cafe_config",
+    @PrimaryKey val id: String = "cafe_config",
     val cafeName: String = "Battlezone9t",
     val upiId: String = "battlezone9t@okaxis",
     val payeeName: String = "Battlezone9t Gaming Cafe",
@@ -230,27 +147,6 @@ data class CafeSettings(
     val arcadePackPrice: Long = 10L,
     val arcadeCoinsPerPack: Long = 4L,
     val boardGamePrice: Long = 20L,
-    @ServerTimestamp val createdAt: Timestamp? = null,
-    @ServerTimestamp val updatedAt: Timestamp? = null
-) {
-    fun toCreateMap(): Map<String, Any> {
-        val raw = mutableMapOf<String, Any?>(
-            "cafeName" to cafeName,
-            "upiId" to upiId,
-            "payeeName" to payeeName,
-            "customQrBase64" to customQrBase64?.takeIf { it.isNotBlank() },
-            "googleMapsReviewUrl" to googleMapsReviewUrl,
-            "ps5HourlyRate" to ps5HourlyRate,
-            "pcHourlyRate" to pcHourlyRate,
-            "simHourlyRate" to simHourlyRate,
-            "vrHourlyRate" to vrHourlyRate,
-            "arcadePackPrice" to arcadePackPrice,
-            "arcadeCoinsPerPack" to arcadeCoinsPerPack,
-            "boardGamePrice" to boardGamePrice,
-            "createdAt" to FieldValue.serverTimestamp(),
-            "updatedAt" to FieldValue.serverTimestamp()
-        )
-        @Suppress("UNCHECKED_CAST")
-        return raw.filterValues { it != null } as Map<String, Any>
-    }
-}
+    val createdAtMs: Long = System.currentTimeMillis(),
+    val updatedAtMs: Long = System.currentTimeMillis()
+)
