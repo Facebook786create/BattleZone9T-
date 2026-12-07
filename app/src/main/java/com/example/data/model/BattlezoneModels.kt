@@ -150,3 +150,56 @@ data class CafeSettings(
     val createdAtMs: Long = System.currentTimeMillis(),
     val updatedAtMs: Long = System.currentTimeMillis()
 )
+
+data class PlayerGameStats(
+    val displayName: String,
+    val carromGames: Long,
+    val ludoGames: Long,
+    val arcadeCoins: Long,
+    val arcadePacks: Long,
+    val totalAmountInr: Long,
+    val pendingAmountInr: Long
+)
+
+fun computePlayerGameStats(
+    logs: List<ActivityLog>,
+    settings: CafeSettings
+): List<PlayerGameStats> {
+    if (logs.isEmpty()) return emptyList()
+    val coinsPerPack = settings.arcadeCoinsPerPack.coerceAtLeast(1L)
+    return logs
+        .groupBy { it.customerName.trim().ifBlank { "Walk-in Gamer" }.lowercase() }
+        .values
+        .map { playerLogs ->
+            val displayName = playerLogs.first().customerName.trim().ifBlank { "Walk-in Gamer" }
+            val carromGames = playerLogs
+                .filter { it.typeEnum == ActivityType.CARROM }
+                .sumOf { it.matchesCount }
+            val ludoGames = playerLogs
+                .filter { it.typeEnum == ActivityType.LUDO }
+                .sumOf { it.matchesCount }
+            val arcadeCoins = playerLogs
+                .filter { it.typeEnum == ActivityType.ARCADE_TEKKEN3 }
+                .sumOf { it.coinsCount }
+            val totalAmountInr = playerLogs
+                .filter { it.paymentStatusEnum != PaymentStatus.REJECTED }
+                .sumOf { it.amountInr }
+            val pendingAmountInr = playerLogs
+                .filter { it.paymentStatusEnum == PaymentStatus.PENDING_VERIFICATION }
+                .sumOf { it.amountInr }
+            PlayerGameStats(
+                displayName = displayName,
+                carromGames = carromGames,
+                ludoGames = ludoGames,
+                arcadeCoins = arcadeCoins,
+                arcadePacks = arcadeCoins / coinsPerPack,
+                totalAmountInr = totalAmountInr,
+                pendingAmountInr = pendingAmountInr
+            )
+        }
+        .sortedWith(
+            compareByDescending<PlayerGameStats> { it.pendingAmountInr }
+                .thenByDescending { it.carromGames + it.ludoGames + it.arcadePacks }
+                .thenBy { it.displayName.lowercase() }
+        )
+}

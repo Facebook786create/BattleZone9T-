@@ -273,7 +273,7 @@ fun UpiCheckoutSheet(
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedMethod by remember { mutableStateOf(PaymentMethod.GPAY) }
-    var customerName by remember { mutableStateOf("") }
+    var customerName by remember(draft) { mutableStateOf(draft.initialCustomerName) }
     var customerPhone by remember { mutableStateOf("") }
     var utrReference by remember { mutableStateOf("") }
     var intentFeedback by remember { mutableStateOf<String?>(null) }

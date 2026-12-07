@@ -298,6 +298,7 @@ fun BattlezoneMainShell() {
                             onApproveActivity = { id, status -> viewModel.adminApproveActivityPayment(id, status) },
                             onSetStationStatus = { st, status, mins -> viewModel.adminSetStationStatus(st, status, mins) },
                             onQuickLogActivity = { name, type, count -> viewModel.adminQuickLogActivity(name, type, count, settings) },
+                            onSettlePlayerTab = { name -> viewModel.adminSettlePlayerTab(name) },
                             onSaveSettings = { updated -> viewModel.adminSaveSettings(updated) }
                         )
                     } else {
@@ -313,8 +314,10 @@ fun BattlezoneMainShell() {
                             CustomerNavTab.ARCADE -> ArcadeBoardScreen(
                                 settings = settings,
                                 activityLogsState = activityLogsState,
-                                onBuyTekkenCoins = { packs -> viewModel.openArcadeCheckout(packs, settings) },
-                                onBookBoardGame = { type, matches -> viewModel.openBoardGameCheckout(type, matches, settings) }
+                                onBuyTekkenCoins = { packs, playerName -> viewModel.openArcadeCheckout(packs, settings, playerName) },
+                                onBookBoardGame = { type, matches, playerName -> viewModel.openBoardGameCheckout(type, matches, settings, playerName) },
+                                onAddToPlayerTab = { playerName, type, count -> viewModel.logPlayerActivityToTab(playerName, type, count, settings) },
+                                onSettlePlayerTab = { playerName, pendingAmt -> viewModel.openSettlePlayerTabCheckout(playerName, pendingAmt) }
                             )
                             CustomerNavTab.CAFE -> CafeMenuPlaceholderScreen()
                         }

@@ -80,6 +80,22 @@ interface BattlezoneDao {
     @Query("UPDATE activity_logs SET paymentStatus = :paymentStatus, updatedAtMs = :updatedAtMs WHERE id = :logId")
     suspend fun updateActivityPaymentStatus(logId: String, paymentStatus: String, updatedAtMs: Long)
 
+    @Query(
+        """
+        UPDATE activity_logs
+        SET paymentStatus = :approvedStatus, utrReference = :utrReference, updatedAtMs = :updatedAtMs
+        WHERE LOWER(TRIM(customerName)) = LOWER(TRIM(:customerName))
+          AND paymentStatus = :pendingStatus
+        """
+    )
+    suspend fun settlePendingLogsForCustomer(
+        customerName: String,
+        utrReference: String,
+        approvedStatus: String,
+        pendingStatus: String,
+        updatedAtMs: Long
+    )
+
     @Transaction
     suspend fun reserveStationAndCreateBooking(booking: Booking) {
         insertBooking(booking)

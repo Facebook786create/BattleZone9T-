@@ -40,7 +40,9 @@ data class CheckoutDraft(
     val durationMinutes: Long = 60L,
     val activityType: ActivityType? = null,
     val coinsCount: Long = 0L,
-    val matchesCount: Long = 0L
+    val matchesCount: Long = 0L,
+    val initialCustomerName: String = "",
+    val settlePlayerName: String? = null
 )
 
 data class CategoryRevenue(
@@ -116,7 +118,7 @@ class BattlezoneViewModel(
         )
     }
 
-    fun openArcadeCheckout(packs: Int, settings: CafeSettings) {
+    fun openArcadeCheckout(packs: Int, settings: CafeSettings, playerName: String = "") {
         val safePacks = packs.coerceIn(1, 20)
         val coins = safePacks * settings.arcadeCoinsPerPack
         val amount = safePacks * settings.arcadePackPrice
@@ -126,11 +128,17 @@ class BattlezoneViewModel(
             amountInr = amount,
             activityType = ActivityType.ARCADE_TEKKEN3,
             coinsCount = coins,
-            matchesCount = 0L
+            matchesCount = 0L,
+            initialCustomerName = playerName.trim()
         )
     }
 
-    fun openBoardGameCheckout(type: ActivityType, matches: Int, settings: CafeSettings) {
+    fun openBoardGameCheckout(
+        type: ActivityType,
+        matches: Int,
+        settings: CafeSettings,
+        playerName: String = ""
+    ) {
         val safeMatches = matches.coerceIn(1, 20)
         val amount = safeMatches * settings.boardGamePrice
         _checkoutDraft.value = CheckoutDraft(
@@ -139,8 +147,58 @@ class BattlezoneViewModel(
             amountInr = amount,
             activityType = type,
             coinsCount = 0L,
-            matchesCount = safeMatches.toLong()
+            matchesCount = safeMatches.toLong(),
+            initialCustomerName = playerName.trim()
         )
+    }
+
+    fun openSettlePlayerTabCheckout(playerName: String, pendingAmountInr: Long) {
+        val cleanName = playerName.trim().ifBlank { "Walk-in Gamer" }
+        _checkoutDraft.value = CheckoutDraft(
+            title = "Settle $cleanName's Tab",
+            subtitle = "Clear unpaid Carrom, Ludo & Arcade balance",
+            amountInr = pendingAmountInr.coerceAtLeast(1L),
+            initialCustomerName = cleanName,
+            settlePlayerName = cleanName
+        )
+    }
+
+    fun logPlayerActivityToTab(
+        playerName: String,
+        type: ActivityType,
+        packsOrMatches: Int,
+        settings: CafeSettings
+    ) {
+        val cleanName = playerName.trim().ifBlank { "Walk-in Gamer" }
+        val count = packsOrMatches.coerceIn(1, 20)
+        val coins = if (type == ActivityType.ARCADE_TEKKEN3) count * settings.arcadeCoinsPerPack else 0L
+        val matches = if (type != ActivityType.ARCADE_TEKKEN3) count.toLong() else 0L
+        val amount = if (type == ActivityType.ARCADE_TEKKEN3) {
+            count * settings.arcadePackPrice
+        } else {
+            count * settings.boardGamePrice
+        }
+        val desc = when (type) {
+            ActivityType.ARCADE_TEKKEN3 -> "Tekken 3 • $coins Coins ($count pack${if (count > 1) "s" else ""})"
+            ActivityType.CARROM -> "Carrom Lose-to-Pay • $count game${if (count > 1) "s" else ""}"
+            ActivityType.LUDO -> "Ludo Lose-to-Pay • $count match${if (count > 1) "es" else ""}"
+        }
+        viewModelScope.launch {
+            repository.logActivity(
+                customerName = cleanName,
+                type = type,
+                description = desc,
+                coinsCount = coins,
+                matchesCount = matches,
+                amountInr = amount,
+                utrReference = "PLAYER_TAB",
+                autoApproveAsAdmin = false
+            ).onSuccess {
+                _snackbarMessage.value = "Added $desc to $cleanName"
+            }.onFailure { err ->
+                _snackbarMessage.value = err.localizedMessage ?: "Failed to add to $cleanName's tab"
+            }
+        }
     }
 
     fun dismissCheckout() {
@@ -156,7 +214,12 @@ class BattlezoneViewModel(
         val draft = _checkoutDraft.value ?: return
         viewModelScope.launch {
             _isBusy.value = true
-            val result: Result<Unit> = if (draft.station != null) {
+            val result: Result<Unit> = if (draft.settlePlayerName != null) {
+                repository.settlePlayerPendingLogs(
+                    customerName = draft.settlePlayerName,
+                    utrReference = utrReference
+                )
+            } else if (draft.station != null) {
                 repository.createBookingWithStationReservation(
                     station = draft.station,
                     customerName = customerName,
@@ -184,10 +247,10 @@ class BattlezoneViewModel(
             _isBusy.value = false
             result.onSuccess {
                 _checkoutDraft.value = null
-                _snackbarMessage.value = if (draft.station != null) {
-                    "${draft.station.name} booked! Live timer started."
-                } else {
-                    "Payment submitted & logged!"
+                _snackbarMessage.value = when {
+                    draft.settlePlayerName != null -> "${draft.settlePlayerName}'s tab settled!"
+                    draft.station != null -> "${draft.station.name} booked! Live timer started."
+                    else -> "Added to ${customerName.ifBlank { "Walk-in Gamer" }} & logged!"
                 }
             }.onFailure { err ->
                 _snackbarMessage.value = err.localizedMessage ?: "Checkout failed"
@@ -238,6 +301,14 @@ class BattlezoneViewModel(
         }
     }
 
+    fun adminSettlePlayerTab(playerName: String) {
+        viewModelScope.launch {
+            repository.settlePlayerPendingLogs(playerName, "COUNTER")
+                .onSuccess { _snackbarMessage.value = "Marked $playerName's tab as Paid" }
+                .onFailure { err -> _snackbarMessage.value = err.localizedMessage ?: "Update failed" }
+        }
+    }
+
     fun adminSetStationStatus(station: Station, newStatus: StationStatus, walkInMinutes: Long = 60L) {
         viewModelScope.launch {
             repository.adminSetStationStatus(station, newStatus, walkInMinutes)
@@ -258,7 +329,7 @@ class BattlezoneViewModel(
         val amount = if (type == ActivityType.ARCADE_TEKKEN3) count * settings.arcadePackPrice else count * settings.boardGamePrice
         val desc = when (type) {
             ActivityType.ARCADE_TEKKEN3 -> "Tekken 3 • $coins Coins ($count pack${if (count > 1) "s" else ""})"
-            ActivityType.CARROM -> "Carrom Lose-to-Pay • $count match${if (count > 1) "es" else ""}"
+            ActivityType.CARROM -> "Carrom Lose-to-Pay • $count game${if (count > 1) "s" else ""}"
             ActivityType.LUDO -> "Ludo Lose-to-Pay • $count match${if (count > 1) "es" else ""}"
         }
         viewModelScope.launch {

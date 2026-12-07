@@ -105,6 +105,7 @@ fun AdminDashboardScreen(
     onApproveActivity: (String, PaymentStatus) -> Unit,
     onSetStationStatus: (Station, StationStatus, Long) -> Unit,
     onQuickLogActivity: (playerName: String, type: ActivityType, count: Int) -> Unit,
+    onSettlePlayerTab: (playerName: String) -> Unit,
     onSaveSettings: (CafeSettings) -> Unit
 ) {
     var selectedTab by remember { mutableStateOf(AdminSubTab.BOOKINGS) }
@@ -158,7 +159,8 @@ fun AdminDashboardScreen(
             AdminSubTab.LOGGER -> AdminLoggerTab(
                 settings = settings,
                 activityLogs = activityLogs,
-                onQuickLogActivity = onQuickLogActivity
+                onQuickLogActivity = onQuickLogActivity,
+                onSettlePlayerTab = onSettlePlayerTab
             )
             AdminSubTab.REVENUE -> AdminRevenueTab(
                 bookings = bookings,
@@ -416,10 +418,14 @@ private fun AdminStationsTab(
 private fun AdminLoggerTab(
     settings: CafeSettings,
     activityLogs: List<ActivityLog>,
-    onQuickLogActivity: (playerName: String, type: ActivityType, count: Int) -> Unit
+    onQuickLogActivity: (playerName: String, type: ActivityType, count: Int) -> Unit,
+    onSettlePlayerTab: (playerName: String) -> Unit
 ) {
     var playerName by remember { mutableStateOf("") }
     var packsOrMatches by remember { mutableIntStateOf(1) }
+    val playerStats = remember(activityLogs, settings) {
+        com.example.data.model.computePlayerGameStats(activityLogs, settings)
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -507,6 +513,25 @@ private fun AdminLoggerTab(
                         }
                     }
                 }
+            }
+        }
+
+        if (playerStats.isNotEmpty()) {
+            item {
+                Text(
+                    text = "PLAYER GAME COUNTS (CARROM • ARCADE • LUDO)",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = CyberLime
+                )
+            }
+            items(playerStats, key = { "admin_player_${it.displayName.lowercase()}" }) { stats ->
+                PlayerStatsCard(
+                    stats = stats,
+                    onQuickAddCarrom = { onQuickLogActivity(stats.displayName, ActivityType.CARROM, 1) },
+                    onQuickAddArcade = { onQuickLogActivity(stats.displayName, ActivityType.ARCADE_TEKKEN3, 1) },
+                    onSettleTab = { onSettlePlayerTab(stats.displayName) },
+                    settleLabel = "Mark Paid ₹${stats.pendingAmountInr}"
+                )
             }
         }
 

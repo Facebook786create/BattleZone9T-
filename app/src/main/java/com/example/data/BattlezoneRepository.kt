@@ -196,6 +196,28 @@ class BattlezoneRepository(private val dao: BattlezoneDao) {
         }
     }
 
+    suspend fun settlePlayerPendingLogs(
+        customerName: String,
+        utrReference: String
+    ): Result<Unit> {
+        return try {
+            val cleanName = customerName.trim()
+            require(cleanName.isNotBlank()) { "Player name required" }
+            dao.settlePendingLogsForCustomer(
+                customerName = cleanName,
+                utrReference = utrReference.trim().take(40).ifBlank { "COUNTER" },
+                approvedStatus = PaymentStatus.APPROVED.name,
+                pendingStatus = PaymentStatus.PENDING_VERIFICATION.name,
+                updatedAtMs = System.currentTimeMillis()
+            )
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun adminSetStationStatus(
         station: Station,
         newStatus: StationStatus,
