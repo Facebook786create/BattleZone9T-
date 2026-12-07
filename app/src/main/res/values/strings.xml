@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Battlezone9t</string>
+    <string name="tagline">CYBER GAMING LOUNGE &amp; ARENA</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="rate_on_google_maps">Rate Us on Google Maps</string>
+    <string name="owner_email_hint">xaiddar340@gmail.com</string>
 </resources>
