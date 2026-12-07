@@ -1,0 +1,6 @@
+{
+  "name": "Battlezone9t",
+  "description": "Gaming Cafe Management & Booking System with real-time station tracking, UPI checkout, admin dashboard, and Google Maps review integration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
