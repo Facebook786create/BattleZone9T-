@@ -1,9 +1,12 @@
 package com.example.ui
 
+import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.BattlezoneRepository
+import com.example.data.backup.LocalBackupMeta
+import com.example.data.backup.PhoneBackupStorage
 import com.example.data.model.ActivityLog
 import com.example.data.model.ActivityType
 import com.example.data.model.Booking
@@ -12,6 +15,7 @@ import com.example.data.model.PaymentMethod
 import com.example.data.model.PaymentStatus
 import com.example.data.model.Station
 import com.example.data.model.StationStatus
+import com.example.ui.screens.AdminSubTab
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -52,11 +56,15 @@ data class CategoryRevenue(
 )
 
 class BattlezoneViewModel(
-    private val repository: BattlezoneRepository
+    private val repository: BattlezoneRepository,
+    private val phoneBackupStorage: PhoneBackupStorage
 ) : ViewModel() {
 
     private val _isAdminMode = MutableStateFlow(false)
     val isAdminMode: StateFlow<Boolean> = _isAdminMode.asStateFlow()
+
+    private val _selectedAdminTab = MutableStateFlow(AdminSubTab.BOOKINGS)
+    val selectedAdminTab: StateFlow<AdminSubTab> = _selectedAdminTab.asStateFlow()
 
     private val _checkoutDraft = MutableStateFlow<CheckoutDraft?>(null)
     val checkoutDraft: StateFlow<CheckoutDraft?> = _checkoutDraft.asStateFlow()
@@ -69,6 +77,9 @@ class BattlezoneViewModel(
 
     private val _isBusy = MutableStateFlow(false)
     val isBusy: StateFlow<Boolean> = _isBusy.asStateFlow()
+
+    private val _localBackupMeta = MutableStateFlow(LocalBackupMeta())
+    val localBackupMeta: StateFlow<LocalBackupMeta> = _localBackupMeta.asStateFlow()
 
     val currentTimeMs: StateFlow<Long> = flow {
         while (true) {
@@ -99,11 +110,29 @@ class BattlezoneViewModel(
                 .onFailure { err ->
                     _snackbarMessage.value = err.localizedMessage ?: "Failed to initialize cafe data"
                 }
+            refreshLocalBackupMeta()
         }
+    }
+
+    private suspend fun refreshLocalBackupMeta() {
+        _localBackupMeta.value = phoneBackupStorage.readInternalSnapshotMeta()
     }
 
     fun setAdminMode(enabled: Boolean) {
         _isAdminMode.value = enabled
+    }
+
+    fun setSelectedAdminTab(tab: AdminSubTab) {
+        _selectedAdminTab.value = tab
+    }
+
+    fun openBackupPanel() {
+        _selectedAdminTab.value = AdminSubTab.BACKUP
+        _isAdminMode.value = true
+    }
+
+    fun showMessage(message: String) {
+        _snackbarMessage.value = message
     }
 
     fun openStationCheckout(station: Station, slotLabel: String, durationMinutes: Long) {
@@ -280,6 +309,107 @@ class BattlezoneViewModel(
         _reviewPromptBooking.value = null
         viewModelScope.launch {
             repository.markReviewPromptShown(booking.id)
+        }
+    }
+
+    // --- BACKUP & RESTORE (PHONE STORAGE + SERVER CLOUD) ---
+
+    fun savePhoneSnapshot() {
+        viewModelScope.launch {
+            _isBusy.value = true
+            repository.exportBackupSnapshot()
+                .fold(
+                    onSuccess = { snapshot -> phoneBackupStorage.saveInternalSnapshot(snapshot) },
+                    onFailure = { Result.failure(it) }
+                )
+                .onSuccess { meta ->
+                    _localBackupMeta.value = meta
+                    _snackbarMessage.value = "Phone snapshot saved (${meta.bookingsCount} bookings, ${meta.logsCount} logs)"
+                }
+                .onFailure { err ->
+                    _snackbarMessage.value = err.localizedMessage ?: "Phone snapshot failed"
+                }
+            _isBusy.value = false
+        }
+    }
+
+    fun restorePhoneSnapshot() {
+        viewModelScope.launch {
+            _isBusy.value = true
+            phoneBackupStorage.readInternalSnapshotJson()
+                .fold(
+                    onSuccess = { json -> repository.restoreFromBackupJson(json) },
+                    onFailure = { Result.failure(it) }
+                )
+                .onSuccess { snap ->
+                    _snackbarMessage.value = "Restored phone snapshot (${snap.bookings.size} bookings, ${snap.activityLogs.size} logs)"
+                }
+                .onFailure { err ->
+                    _snackbarMessage.value = err.localizedMessage ?: "Could not restore phone snapshot"
+                }
+            _isBusy.value = false
+        }
+    }
+
+    fun exportBackupToPhoneUri(uri: Uri) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            repository.exportBackupSnapshot()
+                .fold(
+                    onSuccess = { snapshot ->
+                        phoneBackupStorage.saveInternalSnapshot(snapshot).onSuccess { _localBackupMeta.value = it }
+                        phoneBackupStorage.writeToUri(uri, snapshot.json).map { snapshot }
+                    },
+                    onFailure = { Result.failure(it) }
+                )
+                .onSuccess { snap ->
+                    _snackbarMessage.value = "Backup exported to phone storage (${snap.bookings.size} bookings, ${snap.activityLogs.size} logs)"
+                }
+                .onFailure { err ->
+                    _snackbarMessage.value = err.localizedMessage ?: "Export to phone storage failed"
+                }
+            _isBusy.value = false
+        }
+    }
+
+    fun importBackupFromPhoneUri(uri: Uri) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            phoneBackupStorage.readFromUri(uri)
+                .fold(
+                    onSuccess = { json -> repository.restoreFromBackupJson(json) },
+                    onFailure = { Result.failure(it) }
+                )
+                .onSuccess { snap ->
+                    phoneBackupStorage.saveInternalSnapshot(snap).onSuccess { _localBackupMeta.value = it }
+                    _snackbarMessage.value = "Restored from file (${snap.bookings.size} bookings, ${snap.activityLogs.size} logs)"
+                }
+                .onFailure { err ->
+                    _snackbarMessage.value = err.localizedMessage ?: "Invalid or unreadable backup file"
+                }
+            _isBusy.value = false
+        }
+    }
+
+    fun prepareCloudShareBackup(onShareUriReady: (Uri) -> Unit) {
+        viewModelScope.launch {
+            _isBusy.value = true
+            repository.exportBackupSnapshot()
+                .fold(
+                    onSuccess = { snapshot ->
+                        phoneBackupStorage.saveInternalSnapshot(snapshot).onSuccess { _localBackupMeta.value = it }
+                        phoneBackupStorage.createShareableCloudFileUri(snapshot)
+                    },
+                    onFailure = { Result.failure(it) }
+                )
+                .onSuccess { uri ->
+                    _snackbarMessage.value = "Cloud backup ready — pick Google Drive or any cloud app"
+                    onShareUriReady(uri)
+                }
+                .onFailure { err ->
+                    _snackbarMessage.value = err.localizedMessage ?: "Could not prepare cloud backup"
+                }
+            _isBusy.value = false
         }
     }
 

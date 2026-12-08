@@ -1,369 +1,63 @@
 {
   "entities": {
-    "UserProfile": {
-      "title": "UserProfile",
-      "description": "Authenticated customer or cafe owner profile stored privately under users/{userId}.",
+    "CloudBackup": {
+      "title": "CloudBackup",
+      "description": "Full serialized Battlezone9t cafe backup snapshot stored per authenticated user.",
       "type": "object",
       "properties": {
         "userId": {
           "type": "string",
-          "description": "Firebase Auth UID of the user."
+          "description": "Authenticated Firebase UID owning this backup."
         },
-        "displayName": {
+        "payloadJson": {
           "type": "string",
-          "description": "User display name from Google Sign-In."
+          "description": "Full JSON export of stations, bookings, activity logs, and cafe settings."
         },
-        "email": {
-          "type": "string",
-          "description": "User email if available."
+        "stationsCount": {
+          "type": "integer",
+          "description": "Number of stations included in the backup."
         },
-        "phoneNumber": {
-          "type": "string",
-          "description": "Verified E.164 phone number from Firebase Phone Auth."
+        "bookingsCount": {
+          "type": "integer",
+          "description": "Number of bookings included in the backup."
         },
-        "photoUrl": {
-          "type": "string",
-          "description": "Optional profile avatar URL."
+        "logsCount": {
+          "type": "integer",
+          "description": "Number of arcade/board game logs included in the backup."
         },
-        "role": {
+        "deviceLabel": {
           "type": "string",
-          "enum": ["customer", "admin"],
-          "description": "Account role."
+          "description": "Device model label that uploaded this backup."
         },
         "createdAt": {
           "type": "string",
           "format": "date-time",
-          "description": "Server timestamp when created."
+          "description": "Server timestamp when backup was first created."
         },
         "updatedAt": {
           "type": "string",
           "format": "date-time",
-          "description": "Server timestamp when updated."
-        }
-      },
-      "required": ["userId", "displayName", "role", "createdAt", "updatedAt"]
-    },
-    "Station": {
-      "title": "Station",
-      "description": "Real-time status and pricing for a Battlezone9t gaming station (PS5-1..3, PC-1, G29-1, VR-1..2).",
-      "type": "object",
-      "properties": {
-        "name": {
-          "type": "string",
-          "description": "Display unit name e.g. PS5-1, PC-1, G29-1, VR-1."
-        },
-        "category": {
-          "type": "string",
-          "enum": ["PS5", "PC", "SIM", "VR"],
-          "description": "Station hardware category."
-        },
-        "specs": {
-          "type": "string",
-          "description": "Short hardware summary."
-        },
-        "hourlyRate": {
-          "type": "integer",
-          "description": "Hourly rate in INR."
-        },
-        "status": {
-          "type": "string",
-          "enum": ["AVAILABLE", "OCCUPIED", "MAINTENANCE"],
-          "description": "Current live station state."
-        },
-        "currentBookingId": {
-          "type": "string",
-          "description": "Optional active booking document ID."
-        },
-        "sessionEndEpochMs": {
-          "type": "integer",
-          "description": "Epoch milliseconds when current session ends (0 if available)."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when created."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when updated."
-        }
-      },
-      "required": ["name", "category", "specs", "hourlyRate", "status", "sessionEndEpochMs", "createdAt", "updatedAt"]
-    },
-    "Booking": {
-      "title": "Booking",
-      "description": "Customer station booking, slot timing, and UPI payment status.",
-      "type": "object",
-      "properties": {
-        "userId": {
-          "type": "string",
-          "description": "Firebase Auth UID of booking owner."
-        },
-        "customerName": {
-          "type": "string",
-          "description": "Customer display name."
-        },
-        "customerEmail": {
-          "type": "string",
-          "description": "Customer email or contact label."
-        },
-        "customerPhone": {
-          "type": "string",
-          "description": "Customer verified phone number."
-        },
-        "stationId": {
-          "type": "string",
-          "description": "Target station document ID."
-        },
-        "stationName": {
-          "type": "string",
-          "description": "Target station display label."
-        },
-        "category": {
-          "type": "string",
-          "enum": ["PS5", "PC", "SIM", "VR"],
-          "description": "Station category."
-        },
-        "slotLabel": {
-          "type": "string",
-          "description": "Human-readable time slot summary."
-        },
-        "durationMinutes": {
-          "type": "integer",
-          "description": "Booked duration in minutes."
-        },
-        "amountInr": {
-          "type": "integer",
-          "description": "Total payable amount in INR."
-        },
-        "paymentMethod": {
-          "type": "string",
-          "enum": ["GPAY", "PAYTM", "UPI_QR", "COUNTER"],
-          "description": "Selected UPI/payment channel."
-        },
-        "utrReference": {
-          "type": "string",
-          "description": "Customer-entered UTR / UPI Reference Number."
-        },
-        "paymentStatus": {
-          "type": "string",
-          "enum": ["PENDING_VERIFICATION", "APPROVED", "REJECTED"],
-          "description": "Payment verification status."
-        },
-        "bookingStatus": {
-          "type": "string",
-          "enum": ["ACTIVE", "COMPLETED", "CANCELLED"],
-          "description": "Booking lifecycle status."
-        },
-        "sessionEndEpochMs": {
-          "type": "integer",
-          "description": "Epoch milliseconds when booked session ends."
-        },
-        "reviewPromptShown": {
-          "type": "boolean",
-          "description": "Whether the Google Maps review modal was shown after completion."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when created."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when updated."
+          "description": "Server timestamp of the latest backup upload."
         }
       },
       "required": [
         "userId",
-        "customerName",
-        "customerEmail",
-        "stationId",
-        "stationName",
-        "category",
-        "slotLabel",
-        "durationMinutes",
-        "amountInr",
-        "paymentMethod",
-        "utrReference",
-        "paymentStatus",
-        "bookingStatus",
-        "sessionEndEpochMs",
-        "reviewPromptShown",
-        "createdAt",
-        "updatedAt"
-      ]
-    },
-    "ActivityLog": {
-      "title": "ActivityLog",
-      "description": "Tekken 3 Arcade Coin packs (Rs 10 = 4 coins) and Board Games Lose-to-Pay (Rs 20 per match) entries.",
-      "type": "object",
-      "properties": {
-        "userId": {
-          "type": "string",
-          "description": "Firebase Auth UID of the user who created the entry."
-        },
-        "customerName": {
-          "type": "string",
-          "description": "Customer or player name."
-        },
-        "type": {
-          "type": "string",
-          "enum": ["ARCADE_TEKKEN3", "CARROM", "LUDO"],
-          "description": "Activity category."
-        },
-        "description": {
-          "type": "string",
-          "description": "Summary of coins or board game match."
-        },
-        "coinsCount": {
-          "type": "integer",
-          "description": "Number of Tekken 3 arcade coins."
-        },
-        "matchesCount": {
-          "type": "integer",
-          "description": "Number of board game matches."
-        },
-        "amountInr": {
-          "type": "integer",
-          "description": "Total amount in INR."
-        },
-        "paymentStatus": {
-          "type": "string",
-          "enum": ["PENDING_VERIFICATION", "APPROVED"],
-          "description": "Payment verification status."
-        },
-        "utrReference": {
-          "type": "string",
-          "description": "Optional UTR reference."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when created."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when updated."
-        }
-      },
-      "required": [
-        "userId",
-        "customerName",
-        "type",
-        "description",
-        "coinsCount",
-        "matchesCount",
-        "amountInr",
-        "paymentStatus",
-        "utrReference",
-        "createdAt",
-        "updatedAt"
-      ]
-    },
-    "CafeSettings": {
-      "title": "CafeSettings",
-      "description": "Global Battlezone9t configuration: UPI ID, custom QR image, Google Maps URL, and category pricing.",
-      "type": "object",
-      "properties": {
-        "cafeName": {
-          "type": "string",
-          "description": "Cafe display name."
-        },
-        "upiId": {
-          "type": "string",
-          "description": "Merchant UPI ID for GPay/Paytm deep links."
-        },
-        "payeeName": {
-          "type": "string",
-          "description": "Merchant display name in UPI intent."
-        },
-        "customQrBase64": {
-          "type": "string",
-          "description": "Optional Base64-encoded custom GPay/Paytm QR image uploaded by admin."
-        },
-        "googleMapsReviewUrl": {
-          "type": "string",
-          "description": "Google Maps review URL."
-        },
-        "ps5HourlyRate": {
-          "type": "integer",
-          "description": "Default hourly rate for PS5."
-        },
-        "pcHourlyRate": {
-          "type": "integer",
-          "description": "Default hourly rate for Gaming PC."
-        },
-        "simHourlyRate": {
-          "type": "integer",
-          "description": "Default hourly rate for G29 Racing Sim."
-        },
-        "vrHourlyRate": {
-          "type": "integer",
-          "description": "Default hourly rate for Meta Quest 3 VR."
-        },
-        "arcadePackPrice": {
-          "type": "integer",
-          "description": "Tekken 3 pack price in INR (default 10)."
-        },
-        "arcadeCoinsPerPack": {
-          "type": "integer",
-          "description": "Tekken 3 coins per pack (default 4)."
-        },
-        "boardGamePrice": {
-          "type": "integer",
-          "description": "Board game Lose-to-Pay price per match in INR (default 20)."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when created."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when updated."
-        }
-      },
-      "required": [
-        "cafeName",
-        "upiId",
-        "payeeName",
-        "googleMapsReviewUrl",
-        "ps5HourlyRate",
-        "pcHourlyRate",
-        "simHourlyRate",
-        "vrHourlyRate",
-        "arcadePackPrice",
-        "arcadeCoinsPerPack",
-        "boardGamePrice",
+        "payloadJson",
+        "stationsCount",
+        "bookingsCount",
+        "logsCount",
+        "deviceLabel",
         "createdAt",
         "updatedAt"
       ]
     }
   },
   "firestore": {
-    "/users/{userId}": {
-      "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private user profiles isolated by owner UID or admin."
-    },
-    "/stations/{stationId}": {
-      "schema": { "$ref": "#/entities/Station" },
-      "description": "Live gaming stations (ps5-1..3, pc-1, g29-1, vr-1..2)."
-    },
-    "/bookings/{bookingId}": {
-      "schema": { "$ref": "#/entities/Booking" },
-      "description": "Station bookings with UPI payment verification and session end epoch."
-    },
-    "/activityLogs/{logId}": {
-      "schema": { "$ref": "#/entities/ActivityLog" },
-      "description": "Arcade coin packs and Carrom/Ludo Lose-to-Pay logs."
-    },
-    "/settings/{settingId}": {
-      "schema": { "$ref": "#/entities/CafeSettings" },
-      "description": "Singleton cafe settings document (cafe_config)."
+    "/users/{userId}/backups/{backupId}": {
+      "schema": {
+        "$ref": "#/entities/CloudBackup"
+      },
+      "description": "User-isolated Battlezone9t server backup documents."
     }
   }
 }

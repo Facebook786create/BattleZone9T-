@@ -282,6 +282,49 @@ class BattlezoneRepository(private val dao: BattlezoneDao) {
         }
     }
 
+    suspend fun exportBackupSnapshot(): Result<com.example.data.backup.BackupSnapshot> {
+        return try {
+            val stations = dao.getStationsOnce()
+            val bookings = dao.getBookingsOnce()
+            val logs = dao.getActivityLogsOnce()
+            val settings = dao.getCafeSettingsOnce() ?: CafeSettings()
+            Result.success(
+                com.example.data.backup.BackupSerializer.serialize(
+                    stations = stations,
+                    bookings = bookings,
+                    activityLogs = logs,
+                    settings = settings
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun restoreFromBackupJson(rawJson: String): Result<com.example.data.backup.BackupSnapshot> {
+        return try {
+            val parsed = com.example.data.backup.BackupSerializer.deserialize(rawJson)
+            val stationsToRestore = if (parsed.stations.isNotEmpty()) {
+                parsed.stations
+            } else {
+                defaultStations(System.currentTimeMillis())
+            }
+            dao.restoreFullBackup(
+                stations = stationsToRestore,
+                bookings = parsed.bookings,
+                logs = parsed.activityLogs,
+                settings = parsed.settings
+            )
+            Result.success(parsed)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     private fun categoryOrder(cat: StationCategory): Int = when (cat) {
         StationCategory.PS5 -> 0
         StationCategory.PC -> 1

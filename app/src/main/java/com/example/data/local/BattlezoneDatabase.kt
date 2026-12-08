@@ -59,8 +59,20 @@ interface BattlezoneDao {
     @Query("SELECT * FROM bookings ORDER BY createdAtMs DESC")
     fun observeBookings(): Flow<List<Booking>>
 
+    @Query("SELECT * FROM bookings ORDER BY createdAtMs DESC")
+    suspend fun getBookingsOnce(): List<Booking>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertBooking(booking: Booking)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBookings(bookings: List<Booking>)
+
+    @Query("DELETE FROM bookings")
+    suspend fun deleteAllBookings()
+
+    @Query("DELETE FROM stations")
+    suspend fun deleteAllStations()
 
     @Query("UPDATE bookings SET paymentStatus = :paymentStatus, updatedAtMs = :updatedAtMs WHERE id = :bookingId")
     suspend fun updateBookingPaymentStatus(bookingId: String, paymentStatus: String, updatedAtMs: Long)
@@ -74,8 +86,17 @@ interface BattlezoneDao {
     @Query("SELECT * FROM activity_logs ORDER BY createdAtMs DESC")
     fun observeActivityLogs(): Flow<List<ActivityLog>>
 
+    @Query("SELECT * FROM activity_logs ORDER BY createdAtMs DESC")
+    suspend fun getActivityLogsOnce(): List<ActivityLog>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertActivityLog(log: ActivityLog)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertActivityLogs(logs: List<ActivityLog>)
+
+    @Query("DELETE FROM activity_logs")
+    suspend fun deleteAllActivityLogs()
 
     @Query("UPDATE activity_logs SET paymentStatus = :paymentStatus, updatedAtMs = :updatedAtMs WHERE id = :logId")
     suspend fun updateActivityPaymentStatus(logId: String, paymentStatus: String, updatedAtMs: Long)
@@ -153,6 +174,22 @@ interface BattlezoneDao {
         stationRateUpdates.forEach { (stationId, rate) ->
             updateStationRate(stationId, rate, nowMs)
         }
+    }
+
+    @Transaction
+    suspend fun restoreFullBackup(
+        stations: List<Station>,
+        bookings: List<Booking>,
+        logs: List<ActivityLog>,
+        settings: CafeSettings?
+    ) {
+        deleteAllStations()
+        deleteAllBookings()
+        deleteAllActivityLogs()
+        if (stations.isNotEmpty()) insertMissingStations(stations)
+        if (bookings.isNotEmpty()) insertBookings(bookings)
+        if (logs.isNotEmpty()) insertActivityLogs(logs)
+        if (settings != null) upsertCafeSettings(settings)
     }
 }
 

@@ -25,12 +25,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ListAlt
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.automirrored.filled.ListAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SportsEsports
@@ -85,12 +86,15 @@ import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonMagenta
 import com.example.util.QrCodeUtils
 
+import com.example.data.backup.LocalBackupMeta
+
 enum class AdminSubTab(val label: String) {
     BOOKINGS("Bookings"),
     STATIONS("Stations"),
     LOGGER("Coin & Board"),
     REVENUE("Revenue"),
-    SETTINGS("Settings")
+    SETTINGS("Settings"),
+    BACKUP("Backup")
 }
 
 @Composable
@@ -101,14 +105,22 @@ fun AdminDashboardScreen(
     settings: CafeSettings,
     nowEpochMs: Long,
     isBusy: Boolean,
+    selectedTab: AdminSubTab,
+    onSelectTab: (AdminSubTab) -> Unit,
+    localBackupMeta: LocalBackupMeta,
     onApproveBooking: (String, PaymentStatus) -> Unit,
     onApproveActivity: (String, PaymentStatus) -> Unit,
     onSetStationStatus: (Station, StationStatus, Long) -> Unit,
     onQuickLogActivity: (playerName: String, type: ActivityType, count: Int) -> Unit,
     onSettlePlayerTab: (playerName: String) -> Unit,
-    onSaveSettings: (CafeSettings) -> Unit
+    onSaveSettings: (CafeSettings) -> Unit,
+    onSavePhoneSnapshot: () -> Unit,
+    onRestorePhoneSnapshot: () -> Unit,
+    onExportPhoneUri: (android.net.Uri) -> Unit,
+    onImportPhoneUri: (android.net.Uri) -> Unit,
+    onPrepareCloudShare: ((android.net.Uri) -> Unit) -> Unit,
+    onBackupFeedback: (String) -> Unit
 ) {
-    var selectedTab by remember { mutableStateOf(AdminSubTab.BOOKINGS) }
     val stations = (stationsState as? UiState.Success)?.data ?: emptyList()
     val bookings = (bookingsState as? UiState.Success)?.data ?: emptyList()
     val activityLogs = (activityLogsState as? UiState.Success)?.data ?: emptyList()
@@ -122,7 +134,7 @@ fun AdminDashboardScreen(
             items(AdminSubTab.entries) { tab ->
                 FilterChip(
                     selected = selectedTab == tab,
-                    onClick = { selectedTab = tab },
+                    onClick = { onSelectTab(tab) },
                     leadingIcon = {
                         val icon = when (tab) {
                             AdminSubTab.BOOKINGS -> Icons.AutoMirrored.Filled.ListAlt
@@ -130,6 +142,7 @@ fun AdminDashboardScreen(
                             AdminSubTab.LOGGER -> Icons.Default.Toll
                             AdminSubTab.REVENUE -> Icons.Default.BarChart
                             AdminSubTab.SETTINGS -> Icons.Default.Settings
+                            AdminSubTab.BACKUP -> Icons.Default.Backup
                         }
                         Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
                     },
@@ -171,6 +184,19 @@ fun AdminDashboardScreen(
                 settings = settings,
                 isBusy = isBusy,
                 onSaveSettings = onSaveSettings
+            )
+            AdminSubTab.BACKUP -> AdminBackupTab(
+                stationsCount = stations.size,
+                bookingsCount = bookings.size,
+                logsCount = activityLogs.size,
+                localBackupMeta = localBackupMeta,
+                isBusy = isBusy,
+                onSavePhoneSnapshot = onSavePhoneSnapshot,
+                onRestorePhoneSnapshot = onRestorePhoneSnapshot,
+                onExportPhoneUri = onExportPhoneUri,
+                onImportPhoneUri = onImportPhoneUri,
+                onPrepareCloudShare = onPrepareCloudShare,
+                onBackupFeedback = onBackupFeedback
             )
         }
     }

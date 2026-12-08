@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Toll
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.Toll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -62,6 +64,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.BattlezoneRepository
+import com.example.data.backup.PhoneBackupStorage
 import com.example.data.model.CafeSettings
 import com.example.ui.BattlezoneViewModel
 import com.example.ui.UiState
@@ -105,7 +108,8 @@ fun BattlezoneMainShell() {
             initializer {
                 val app = checkNotNull(this[APPLICATION_KEY])
                 BattlezoneViewModel(
-                    repository = BattlezoneRepository(app.applicationContext)
+                    repository = BattlezoneRepository(app.applicationContext),
+                    phoneBackupStorage = PhoneBackupStorage(app.applicationContext)
                 )
             }
         }
@@ -117,6 +121,8 @@ fun BattlezoneMainShell() {
     val activityLogsState by viewModel.activityLogsState.collectAsStateWithLifecycle()
     val nowEpochMs by viewModel.currentTimeMs.collectAsStateWithLifecycle()
     val isAdminMode by viewModel.isAdminMode.collectAsStateWithLifecycle()
+    val selectedAdminTab by viewModel.selectedAdminTab.collectAsStateWithLifecycle()
+    val localBackupMeta by viewModel.localBackupMeta.collectAsStateWithLifecycle()
     val checkoutDraft by viewModel.checkoutDraft.collectAsStateWithLifecycle()
     val reviewPromptBooking by viewModel.reviewPromptBooking.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
@@ -184,13 +190,25 @@ fun BattlezoneMainShell() {
                                 color = if (isAdminMode) NeonMagenta else NeonCyan
                             )
                             Text(
-                                text = if (isAdminMode) "Cafe Management & Controls" else "PS5 • RTX PC • G29 • VR • Arcade",
+                                text = if (isAdminMode) "Cafe Management & Backups" else "PS5 • RTX PC • G29 • VR • Arcade",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     },
                     actions = {
+                        IconButton(
+                            onClick = { viewModel.openBackupPanel() },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("quick_backup_button")
+                        ) {
+                            Icon(
+                                Icons.Default.Backup,
+                                contentDescription = "Cloud & Phone Backup",
+                                tint = NeonCyan
+                            )
+                        }
                         Surface(
                             onClick = { viewModel.setAdminMode(!isAdminMode) },
                             color = if (isAdminMode) NeonCyan.copy(alpha = 0.16f) else NeonMagenta.copy(alpha = 0.16f),
@@ -294,12 +312,21 @@ fun BattlezoneMainShell() {
                             settings = settings,
                             nowEpochMs = nowEpochMs,
                             isBusy = isBusy,
+                            selectedTab = selectedAdminTab,
+                            onSelectTab = { tab -> viewModel.setSelectedAdminTab(tab) },
+                            localBackupMeta = localBackupMeta,
                             onApproveBooking = { id, status -> viewModel.adminApproveBookingPayment(id, status) },
                             onApproveActivity = { id, status -> viewModel.adminApproveActivityPayment(id, status) },
                             onSetStationStatus = { st, status, mins -> viewModel.adminSetStationStatus(st, status, mins) },
                             onQuickLogActivity = { name, type, count -> viewModel.adminQuickLogActivity(name, type, count, settings) },
                             onSettlePlayerTab = { name -> viewModel.adminSettlePlayerTab(name) },
-                            onSaveSettings = { updated -> viewModel.adminSaveSettings(updated) }
+                            onSaveSettings = { updated -> viewModel.adminSaveSettings(updated) },
+                            onSavePhoneSnapshot = { viewModel.savePhoneSnapshot() },
+                            onRestorePhoneSnapshot = { viewModel.restorePhoneSnapshot() },
+                            onExportPhoneUri = { uri -> viewModel.exportBackupToPhoneUri(uri) },
+                            onImportPhoneUri = { uri -> viewModel.importBackupFromPhoneUri(uri) },
+                            onPrepareCloudShare = { callback -> viewModel.prepareCloudShareBackup(callback) },
+                            onBackupFeedback = { msg -> viewModel.showMessage(msg) }
                         )
                     } else {
                         when (selectedCustomerTab) {
